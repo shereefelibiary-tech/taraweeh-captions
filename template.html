@@ -34,7 +34,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <div class="top"><span class="dot" id="dot"></span><span id="status">Not listening</span><span class="ref" id="ref"></span></div>
 <main class="cap" id="cap" style="--fs:28px">
   <div class="prev" id="prev"></div>
-  <div class="cur" id="cur"><span class="hint">Pick where the imam will start, then tap Start. Translation: The Clear Quran (Dr. Mustafa Khattab).</span></div>
+  <div class="cur" id="cur"><span class="hint">Tap Start listening. It finds the surah and verse on its own; setting a start point below is optional. Translation: The Clear Quran (Dr. Mustafa Khattab).</span></div>
 </main>
 
 <style>
@@ -61,12 +61,13 @@ textarea{width:100%;min-height:90px;direction:rtl;font:18px/1.5 inherit;backgrou
     <button class="small" id="smaller" aria-label="Smaller text">A−</button>
     <button class="small" id="bigger" aria-label="Bigger text">A+</button>
   </div>
-  <label for="surah">Imam starts from</label>
+  <label for="surah">Optional: imam starts from</label>
   <div class="row"><select id="surah"></select><input id="ayah" type="number" inputmode="numeric" min="1" value="1" aria-label="Verse number"><button class="small" id="set">Set</button></div>
   <details open><summary>What it hears (for testing)</summary><div id="diag" style="font-size:13px;color:var(--dim)"></div><div id="heard"></div>
     <p>Paste Arabic text here to test without the microphone:</p>
     <textarea id="paste" placeholder="الصق نص عربي هنا"></textarea>
     <div class="row" style="margin-top:8px"><button id="feed">Feed text</button><button id="clear">Reset tracking</button></div>
+    <p id="rep">Test reporting is on: what it hears is sent to the developer log (text only, no audio).</p>
   </details>
 </section>
 
@@ -83,12 +84,16 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.
 const START=[];{let s=0;for(const x of SURAH){START.push(s);s+=x[2];}}
 const refOf=v=>{let s=0;while(s<113&&START[s+1]<=v)s++;return [s+1,v-START[s]+1];};
 const tracker=makeTracker(AR);
+const LOGURL='https://taraweeh-log.onrender.com/log',SID=Math.random().toString(36).slice(2,8);let LQ=[];
+function log(k,o){LQ.push(JSON.stringify(Object.assign({s:SID,t:Date.now(),k},o||{})));}
+setInterval(()=>{if(!LQ.length)return;const b=LQ.join('\n');LQ=[];try{fetch(LOGURL,{method:'POST',body:b,mode:'no-cors',keepalive:true}).catch(()=>{});}catch(e){}},3000);
+log('open',{ua:navigator.userAgent});
 const D={starts:0,ends:0,results:0,words:0,errors:[],lang:''};
 let shown=-1,fs=store.get('fs',28),last=store.get('pos',7),running=false,rec=null,wake=null,done=[];
 
 $('surah').innerHTML=SURAH.map((x,i)=>`<option value="${i}">${i+1}. ${x[0]} — ${x[1]}</option>`).join('');
 function setSel(v){const [s,a]=refOf(v);$('surah').value=s-1;$('ayah').value=a;}
-setSel(last);tracker.seek(last);
+setSel(last);
 $('cap').style.setProperty('--fs',fs+'px');
 
 function show(v){
@@ -99,7 +104,7 @@ function show(v){
   $('prev').textContent=shown>=0&&shown!==v?EN[shown]:'';
   $('cur').textContent=EN[v];
   $('ref').textContent=`${SURAH[s-1][0]} ${s}:${a}`;
-  shown=v;if(v>=7){last=v;store.set('pos',v);}
+  log('show',{v,ref:`${s}:${a}`});shown=v;if(v>=7){last=v;store.set('pos',v);}
   if(running)status('Following the imam','lock');
 }
 function diag(){$('diag').textContent=`mic starts ${D.starts} · ends ${D.ends} · results ${D.results} · words ${D.words} · errors: ${D.errors.slice(-3).join(', ')||'none'}`;}
@@ -112,21 +117,21 @@ document.addEventListener('visibilitychange',()=>{if(running&&document.visibilit
 
 function startRec(){
   rec=new SR();rec.lang='ar-SA';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;done=[];
-  rec.onstart=()=>{D.starts++;diag();};
+  rec.onstart=()=>{D.starts++;log('recstart');diag();};
   rec.onresult=e=>{D.results++;
     for(let i=e.resultIndex;i<e.results.length;i++){
-      const r=e.results[i],w=normAr(r[0].transcript);$('heard').textContent=r[0].transcript||'(empty)';
+      const r=e.results[i],w=normAr(r[0].transcript);if(r.isFinal)log('final',{text:r[0].transcript});$('heard').textContent=r[0].transcript||'(empty)';
       const upto=r.isFinal?w.length:Math.max(0,w.length-1);
       const n=done[i]||0;
-      if(upto>n){const fresh=w.slice(n,upto);done[i]=upto;D.words+=fresh.length;show(tracker.push(fresh));}
+      if(upto>n){const fresh=w.slice(n,upto);done[i]=upto;D.words+=fresh.length;const v=tracker.push(fresh);log('push',{w:fresh.join(' '),v,wp:tracker.state.wp,miss:tracker.state.miss});show(v);}
     }
     diag();
   };
-  rec.onerror=e=>{D.errors.push(e.error);diag();if(e.error==='not-allowed'||e.error==='service-not-allowed'){$('msg').textContent='Microphone access was blocked. Allow it in your browser settings and try again.';stop();}};
-  rec.onend=()=>{D.ends++;diag();if(running)setTimeout(()=>{if(running)try{startRec();}catch(e){}},250);};
+  rec.onerror=e=>{D.errors.push(e.error);log('error',{e:e.error});diag();if(e.error==='not-allowed'||e.error==='service-not-allowed'){$('msg').textContent='Microphone access was blocked. Allow it in your browser settings and try again.';stop();}};
+  rec.onend=()=>{D.ends++;log('recend');diag();if(running)setTimeout(()=>{if(running)try{startRec();}catch(e){}},250);};
   rec.start();
 }
-function start(){
+function start(){log('start',{sr:!!SR});
   if(!SR){$('msg').textContent='This browser can’t do speech recognition. Use Safari on iPhone or Chrome on Android.';return;}
   $('msg').textContent='';running=true;$('go').textContent='Stop';$('go').classList.add('stop');
   status('Listening…','on');keepAwake();
@@ -134,7 +139,7 @@ function start(){
 }
 function stop(){running=false;try{rec&&rec.stop();}catch(e){}$('go').textContent='Start listening';$('go').classList.remove('stop');status('Not listening');try{wake&&wake.release();}catch(e){}}
 $('go').onclick=()=>running?stop():start();
-const jump=v=>{v=Math.max(0,Math.min(AR.length-1,v));tracker.seek(v);setSel(v);shown=-2;show(v);};
+const jump=v=>{log('seek',{v});v=Math.max(0,Math.min(AR.length-1,v));tracker.seek(v);setSel(v);shown=-2;show(v);};
 $('back').onclick=()=>jump((shown>=0?shown:last)-1);
 $('fwd').onclick=()=>jump((shown>=0?shown:last)+1);
 $('set').onclick=()=>{const s=+$('surah').value,a=Math.max(1,Math.min(SURAH[s][2],+$('ayah').value||1));jump(START[s]+a-1);};

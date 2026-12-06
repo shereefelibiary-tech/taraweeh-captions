@@ -34,23 +34,22 @@ function makeTracker(AR){
     if(!words.length)return verse();
     st.buf.push(...words);if(st.buf.length>24)st.buf=st.buf.slice(-24);
     const q=st.buf.slice(-9);
+    let lb=-1,lbs=0;
     if(st.wp>=0){
       const sc=new Map();
       if(st.wp>FAT_END)align(q,st.wp-25,st.wp+45,sc);
       align(q,0,FAT_END,sc);
       if(st.resume>=0)align(q,st.resume-25,st.resume+90,sc);
-      let best=-1,bs=0;
       for(const [p,s0] of sc){
         let s=s0;const d=p-st.wp;
         let near=st.wp>FAT_END&&d>=-3&&d<=30;
         if(st.resume>=0&&p>FAT_END){const r=p-st.resume;if(r>=-3&&r<=90)near=true;}
         if(p<=FAT_END)near=true;
         if(!near)s-=1.0;
-        if(s>bs){bs=s;best=p;}
+        if(s>lbs){lbs=s;lb=p;}
       }
-      if(best>=0&&bs>=3.2){st.wp=best;st.miss=0;if(best>FAT_END)st.resume=best;}
-      else{if(++st.miss>14){st.wp=-1;st.miss=0;}}
-      if(st.wp>=0&&st.miss<3&&!(st.wp<=FAT_END&&st.miss>0))return verse();
+      if(lb>=0&&lbs>=3.2){st.wp=lb;st.miss=0;if(lb>FAT_END)st.resume=lb;}
+      else if(++st.miss>14){st.wp=-1;st.miss=0;}
     }
     // cold start: candidate verses from bigrams, then align
     const w=st.buf.slice(-12),c=new Map();
@@ -59,10 +58,12 @@ function makeTracker(AR){
     const sc=new Map();for(const [v] of top)align(w,VSTART[v]-12,VSTART[v]+AR[v].split(' ').length+12,sc);
     let best=-1,bs=0,sec=0;
     for(const [p,s] of sc){if(s>bs){if(best<0||Math.abs(p-best)>6)sec=bs;bs=s;best=p;}else if(s>sec&&Math.abs(p-best)>6)sec=s;}
-    if(best>=0&&bs>=6&&bs>sec*1.25){
+    const locked=st.wp>=0&&st.miss===0;
+    const far=st.wp<0||Math.abs(best-st.wp)>40;
+    if(best>=0&&bs>=6&&bs>sec*1.25&&(!locked||(far&&best>FAT_END&&bs>lbs+2.5))){
       if(st.pend>=0&&best>=st.pend&&best-st.pend<20)st.pendN++;else st.pendN=1;st.pend=best;
       if(st.pendN>=2){st.wp=best;st.miss=0;if(best>FAT_END)st.resume=best;st.pend=-1;}
-    }
+    }else if(locked)st.pend=-1;
     return verse();
   }
   function seek(v){st.wp=VSTART[v];st.resume=v>=7?VSTART[v]:-1;st.buf=[];st.miss=0;}
