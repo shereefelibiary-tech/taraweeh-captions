@@ -63,7 +63,7 @@ textarea{width:100%;min-height:90px;direction:rtl;font:18px/1.5 inherit;backgrou
   </div>
   <label for="surah">Imam starts from</label>
   <div class="row"><select id="surah"></select><input id="ayah" type="number" inputmode="numeric" min="1" value="1" aria-label="Verse number"><button class="small" id="set">Set</button></div>
-  <details><summary>What it hears (for testing)</summary><div id="heard"></div>
+  <details open><summary>What it hears (for testing)</summary><div id="diag" style="font-size:13px;color:var(--dim)"></div><div id="heard"></div>
     <p>Paste Arabic text here to test without the microphone:</p>
     <textarea id="paste" placeholder="الصق نص عربي هنا"></textarea>
     <div class="row" style="margin-top:8px"><button id="feed">Feed text</button><button id="clear">Reset tracking</button></div>
@@ -83,6 +83,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.
 const START=[];{let s=0;for(const x of SURAH){START.push(s);s+=x[2];}}
 const refOf=v=>{let s=0;while(s<113&&START[s+1]<=v)s++;return [s+1,v-START[s]+1];};
 const tracker=makeTracker(AR);
+const D={starts:0,ends:0,results:0,words:0,errors:[],lang:''};
 let shown=-1,fs=store.get('fs',28),last=store.get('pos',7),running=false,rec=null,wake=null,done=[];
 
 $('surah').innerHTML=SURAH.map((x,i)=>`<option value="${i}">${i+1}. ${x[0]} — ${x[1]}</option>`).join('');
@@ -101,6 +102,7 @@ function show(v){
   shown=v;if(v>=7){last=v;store.set('pos',v);}
   if(running)status('Following the imam','lock');
 }
+function diag(){$('diag').textContent=`mic starts ${D.starts} · ends ${D.ends} · results ${D.results} · words ${D.words} · errors: ${D.errors.slice(-3).join(', ')||'none'}`;}
 function status(t,c){$('status').textContent=t;$('dot').className='dot'+(c?' '+c:'');}
 function feedText(t){const w=normAr(t);if(!w.length)return;$('heard').textContent=t;show(tracker.push(w));}
 
@@ -110,16 +112,18 @@ document.addEventListener('visibilitychange',()=>{if(running&&document.visibilit
 
 function startRec(){
   rec=new SR();rec.lang='ar-SA';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;done=[];
-  rec.onresult=e=>{
+  rec.onstart=()=>{D.starts++;diag();};
+  rec.onresult=e=>{D.results++;
     for(let i=e.resultIndex;i<e.results.length;i++){
-      const r=e.results[i],w=normAr(r[0].transcript);
+      const r=e.results[i],w=normAr(r[0].transcript);$('heard').textContent=r[0].transcript||'(empty)';
       const upto=r.isFinal?w.length:Math.max(0,w.length-1);
       const n=done[i]||0;
-      if(upto>n){const fresh=w.slice(n,upto);done[i]=upto;$('heard').textContent=r[0].transcript;show(tracker.push(fresh));}
+      if(upto>n){const fresh=w.slice(n,upto);done[i]=upto;D.words+=fresh.length;show(tracker.push(fresh));}
     }
+    diag();
   };
-  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){$('msg').textContent='Microphone access was blocked. Allow it in your browser settings and try again.';stop();}};
-  rec.onend=()=>{if(running)setTimeout(()=>{if(running)try{startRec();}catch(e){}},250);};
+  rec.onerror=e=>{D.errors.push(e.error);diag();if(e.error==='not-allowed'||e.error==='service-not-allowed'){$('msg').textContent='Microphone access was blocked. Allow it in your browser settings and try again.';stop();}};
+  rec.onend=()=>{D.ends++;diag();if(running)setTimeout(()=>{if(running)try{startRec();}catch(e){}},250);};
   rec.start();
 }
 function start(){
