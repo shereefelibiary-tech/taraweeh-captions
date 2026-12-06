@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b1412">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Taraweeh Captions</title>
+<style>
+/* VOICE quiet, night-time, reverent. IDEA a caption line in a dark masjid. PICTURE the verse itself, large.
+   COLOUR deep green-black ground, warm white text, soft green signal. TYPE system sans, big and readable. LAYOUT one column, captions on top, controls below. */
+:root{--bg:#0b1412;--panel:#13201d;--ink:#f1ede4;--dim:#8fa39c;--acc:#6fd3a0;--warn:#e8b45a;--line:#22332f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow-x:clip}
+button,select,input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:14px 18px 0;color:var(--dim);font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:#55625e;flex:none}
+.dot.on{background:var(--warn)}.dot.lock{background:var(--acc);box-shadow:0 0 10px var(--acc)}
+.ref{margin-inline-start:auto;color:var(--acc);font-weight:600;white-space:nowrap}
+.cap{padding:18px 18px 8px;min-height:58vh;display:flex;flex-direction:column;justify-content:flex-end}
+.prev{color:var(--dim);font-size:calc(var(--fs) * .62);line-height:1.4;margin-bottom:14px;opacity:.75}
+.cur{font-size:var(--fs);line-height:1.38;font-weight:500;text-wrap:pretty;transition:opacity .25s}
+.cur.fade{opacity:.35}
+.hint{color:var(--dim);font-size:16px}
+</style>
+<div class="top"><span class="dot" id="dot"></span><span id="status">Not listening</span><span class="ref" id="ref"></span></div>
+<main class="cap" id="cap" style="--fs:28px">
+  <div class="prev" id="prev"></div>
+  <div class="cur" id="cur"><span class="hint">Pick where the imam will start, then tap Start. Translation: The Clear Quran (Dr. Mustafa Khattab).</span></div>
+</main>
+
+<style>
+.ctl{padding:8px 18px 24px;display:grid;gap:12px;border-top:1px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 auto}
+#go{background:var(--acc);color:#06120d;font-weight:700;border:0;font-size:18px;min-height:54px}
+#go.stop{background:#3a2626;color:#ffd9d9}
+label{color:var(--dim);font-size:14px}
+#surah{flex:3 1 180px}#ayah{flex:1 1 70px;width:80px}
+.small{flex:0 0 auto}
+details{color:var(--dim);font-size:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+#heard{direction:rtl;font-size:18px;color:var(--ink);min-height:1.5em;word-break:break-word}
+textarea{width:100%;min-height:90px;direction:rtl;font:18px/1.5 inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px}
+.msg{color:var(--warn);font-size:15px}
+</style>
+<section class="ctl">
+  <div class="msg" id="msg"></div>
+  <button id="go">Start listening</button>
+  <div class="row">
+    <button class="small" id="back" aria-label="Previous verse">◀ Verse</button>
+    <button class="small" id="fwd" aria-label="Next verse">Verse ▶</button>
+    <button class="small" id="smaller" aria-label="Smaller text">A−</button>
+    <button class="small" id="bigger" aria-label="Bigger text">A+</button>
+  </div>
+  <label for="surah">Imam starts from</label>
+  <div class="row"><select id="surah"></select><input id="ayah" type="number" inputmode="numeric" min="1" value="1" aria-label="Verse number"><button class="small" id="set">Set</button></div>
+  <details><summary>What it hears (for testing)</summary><div id="heard"></div>
+    <p>Paste Arabic text here to test without the microphone:</p>
+    <textarea id="paste" placeholder="الصق نص عربي هنا"></textarea>
+    <div class="row" style="margin-top:8px"><button id="feed">Feed text</button><button id="clear">Reset tracking</button></div>
+  </details>
+</section>
+
+<script>
+/*MATCHER*/
+</script>
+<script>
+/*DATA*/
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const START=[];{let s=0;for(const x of SURAH){START.push(s);s+=x[2];}}
+const refOf=v=>{let s=0;while(s<113&&START[s+1]<=v)s++;return [s+1,v-START[s]+1];};
+const tracker=makeTracker(AR);
+let shown=-1,fs=store.get('fs',28),last=store.get('pos',7),running=false,rec=null,wake=null,done=[];
+
+$('surah').innerHTML=SURAH.map((x,i)=>`<option value="${i}">${i+1}. ${x[0]} — ${x[1]}</option>`).join('');
+function setSel(v){const [s,a]=refOf(v);$('surah').value=s-1;$('ayah').value=a;}
+setSel(last);tracker.seek(last);
+$('cap').style.setProperty('--fs',fs+'px');
+
+function show(v){
+  if(v===shown)return;
+  if(v<0){$('cur').classList.add('fade');status('Listening… finding the place','on');return;}
+  $('cur').classList.remove('fade');
+  const [s,a]=refOf(v);
+  $('prev').textContent=shown>=0&&shown!==v?EN[shown]:'';
+  $('cur').textContent=EN[v];
+  $('ref').textContent=`${SURAH[s-1][0]} ${s}:${a}`;
+  shown=v;if(v>=7){last=v;store.set('pos',v);}
+  if(running)status('Following the imam','lock');
+}
+function status(t,c){$('status').textContent=t;$('dot').className='dot'+(c?' '+c:'');}
+function feedText(t){const w=normAr(t);if(!w.length)return;$('heard').textContent=t;show(tracker.push(w));}
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+async function keepAwake(){try{wake=await navigator.wakeLock.request('screen');}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible')keepAwake();});
+
+function startRec(){
+  rec=new SR();rec.lang='ar-SA';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;done=[];
+  rec.onresult=e=>{
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const r=e.results[i],w=normAr(r[0].transcript);
+      const upto=r.isFinal?w.length:Math.max(0,w.length-1);
+      const n=done[i]||0;
+      if(upto>n){const fresh=w.slice(n,upto);done[i]=upto;$('heard').textContent=r[0].transcript;show(tracker.push(fresh));}
+    }
+  };
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){$('msg').textContent='Microphone access was blocked. Allow it in your browser settings and try again.';stop();}};
+  rec.onend=()=>{if(running)setTimeout(()=>{if(running)try{startRec();}catch(e){}},250);};
+  rec.start();
+}
+function start(){
+  if(!SR){$('msg').textContent='This browser can’t do speech recognition. Use Safari on iPhone or Chrome on Android.';return;}
+  $('msg').textContent='';running=true;$('go').textContent='Stop';$('go').classList.add('stop');
+  status('Listening…','on');keepAwake();
+  try{startRec();}catch(e){$('msg').textContent='Could not start the microphone: '+e.message;stop();}
+}
+function stop(){running=false;try{rec&&rec.stop();}catch(e){}$('go').textContent='Start listening';$('go').classList.remove('stop');status('Not listening');try{wake&&wake.release();}catch(e){}}
+$('go').onclick=()=>running?stop():start();
+const jump=v=>{v=Math.max(0,Math.min(AR.length-1,v));tracker.seek(v);setSel(v);shown=-2;show(v);};
+$('back').onclick=()=>jump((shown>=0?shown:last)-1);
+$('fwd').onclick=()=>jump((shown>=0?shown:last)+1);
+$('set').onclick=()=>{const s=+$('surah').value,a=Math.max(1,Math.min(SURAH[s][2],+$('ayah').value||1));jump(START[s]+a-1);};
+$('bigger').onclick=()=>{fs=Math.min(44,fs+2);$('cap').style.setProperty('--fs',fs+'px');store.set('fs',fs);};
+$('smaller').onclick=()=>{fs=Math.max(18,fs-2);$('cap').style.setProperty('--fs',fs+'px');store.set('fs',fs);};
+$('feed').onclick=()=>{const t=$('paste').value;normAr(t).forEach((w,i,a)=>{if(i%3===0)feedText(a.slice(i,i+3).join(' '));});};
+$('clear').onclick=()=>{tracker.reset();shown=-2;show(-1);};
+if(!SR)$('msg').textContent='Speech recognition isn’t available in this browser. Use Safari on iPhone or Chrome on Android.';
+}
+</script>
+</body>
+</html>
