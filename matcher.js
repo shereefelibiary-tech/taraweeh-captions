@@ -32,7 +32,7 @@ function sim(a,b){
   }
   if(SIMC.size>200000)SIMC.clear();SIMC.set(k,r);return r;
 }
-let OPEN_MIN=2.0,OPEN_RATIO=1.2,G_MIN=4.5,G_MIN_FREE=3.5,G_RATIO=1.25;
+let FAT_BONUS=1.2,FAT_MIN=2.6,OPEN_MIN=2.0,OPEN_RATIO=1.2,G_MIN=4.5,G_MIN_FREE=3.5,G_RATIO=1.25;
 function tune(o){({OPEN_MIN=OPEN_MIN,OPEN_RATIO=OPEN_RATIO,G_MIN=G_MIN,G_MIN_FREE=G_MIN_FREE,G_RATIO=G_RATIO}=o);}
 const BASM=['بسم','الله','الرحمن','الرحيم'];
 function makeTracker(AR){
@@ -116,7 +116,10 @@ function makeTracker(AR){
     for(const x of w){const a=sidx.get(stem(x));if(a&&a.length<250){const g=1/Math.sqrt(a.length);for(const v of a)c.set(v,(c.get(v)||0)+g);}}
     const top=[...c.entries()].sort((x,y)=>y[1]-x[1]).slice(0,30);
     const sc=new Map();for(const [v] of top)align(w,VSTART[v]-12,VSTART[v]+VLEN[v]+12,sc);
+    // in salah every rakah opens with Al-Fatiha, so it wins ties with look-alike verses elsewhere
+    {const fs=new Map();align(w,VSTART[1],FAT_END,fs);for(const [p,s] of fs){const b=s+FAT_BONUS;if(b>(sc.get(p)||0))sc.set(p,b);}}
     const g=bestOf(sc);
+    if(st.wp<0&&g.best>=VSTART[1]&&g.best<=FAT_END&&g.bs>=FAT_MIN){take(g.best);return verse();}
     const locked=st.wp>=0&&st.miss===0;
     const far=st.wp<0||Math.abs(g.best-st.wp)>40;
     if(g.best>=0&&g.bs>=(locked?G_MIN:G_MIN_FREE)&&g.bs>g.sec*G_RATIO&&(!locked||(far&&g.best>FAT_END&&g.bs>lbs+2.5))){
